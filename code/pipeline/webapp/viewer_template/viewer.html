@@ -123,6 +123,22 @@ footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;back
 .cmp-summary{margin-top:12px;padding:8px 10px;background:#15211c;border-left:3px solid #3fae6a;border-radius:5px;font-size:12px;line-height:1.6;color:#cfe6d9}
 .cmp-summary.empty{background:#231f16;border-left-color:#d9a441;color:#d9c79a}
 #normal-card .caliber{margin-top:7px}
+/* T-VIS5：方位小盘（左下，俯视角；左右=患者自身左右）+ 看内部（分侧/剖开） */
+#orient{position:absolute;left:28px;bottom:70px;z-index:12;display:flex;flex-direction:column;align-items:center;gap:16px;pointer-events:none;user-select:none}
+#orient-dial{position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(20,36,52,.88),rgba(5,10,17,.9));border:1px solid rgba(120,150,175,.42);box-shadow:0 2px 10px rgba(0,0,0,.5),inset 0 0 14px rgba(80,130,170,.12)}
+#orient-dial::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:1px dashed rgba(140,170,195,.28)}
+/* 方位字放盘外：蓝点沿盘内圈走到正前/正侧时会压住字，放外面任何角度都不挡 */
+#orient-dial .o-lbl{position:absolute;font-size:9px;line-height:1;color:#9db2c4;letter-spacing:.5px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+#orient-dial .o-front{bottom:calc(100% + 2px);left:50%;transform:translateX(-50%)}
+#orient-dial .o-back{top:calc(100% + 2px);left:50%;transform:translateX(-50%)}
+#orient-dial .o-right{right:calc(100% + 4px);top:50%;transform:translateY(-50%)}
+#orient-dial .o-left{left:calc(100% + 4px);top:50%;transform:translateY(-50%)}
+#orient-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#eaf7ff;border:1.5px solid #46c0e0;box-shadow:0 0 8px rgba(120,215,255,.85);will-change:transform}
+#orient-text{font-size:10px;line-height:1.3;color:#cfd8e3;background:rgba(6,10,16,.74);border:1px solid rgba(120,140,160,.3);border-radius:9px;padding:2px 7px;white-space:nowrap;max-width:118px;overflow:hidden;text-overflow:ellipsis}
+#clip-card .seg{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+#clip-card .seg button{flex:1 1 auto;background:#1a222b;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font:11px/1.25 "Microsoft YaHei","PingFang SC","Noto Sans SC","Segoe UI",sans-serif;cursor:pointer}
+#clip-card .seg button:hover{border-color:#4d6472}
+#clip-card .seg button.on{background:#234452;border-color:#3fae6a;color:#c9ecd6}
 @media (max-width:480px){
   main{flex-direction:column}
   #canvas-wrap{flex:1 1 480px}
@@ -166,11 +182,20 @@ footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;back
       <div id="toolbar">
         <button id="btn-reset" type="button">复位视角</button>
         <button id="btn-rotate" type="button">自动旋转：关</button>
+        <button id="btn-front" type="button" title="镜头导航到正面（面对患者，略俯）">正面</button>
         <button id="btn-side-l" type="button" title="镜头导航到患者左半侧标准侧位"><span class="t10-full">患者左</span><span class="t10-short">左</span></button>
         <button id="btn-side-r" type="button" title="镜头导航到患者右半侧标准侧位"><span class="t10-full">患者右</span><span class="t10-short">右</span></button>
       </div>
       <div id="hint">左键拖拽=旋转 · 滚轮=缩放 · 右键/Shift拖拽=平移 · 方向键/R 键盘控制</div>
       <div id="ct-note">演示着色 = 密度分档，非诊断影像</div>
+      <div id="orient">
+        <div id="orient-dial" aria-hidden="true">
+          <span class="o-lbl o-front">前</span><span class="o-lbl o-back">后</span>
+          <span class="o-lbl o-right">患右</span><span class="o-lbl o-left">患左</span>
+          <div id="orient-dot"></div>
+        </div>
+        <div id="orient-text">方位</div>
+      </div>
       <div class="legend" id="legend">
         <div class="legend-title" id="legend-title">速度色标（m/s）</div>
         <div id="legend-bar-wrap"><div id="legend-bar"></div><div class="legend-ticks" aria-hidden="true"></div></div>
@@ -220,6 +245,17 @@ footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;back
           <div class="cmp-summary" id="cmp-summary"></div>
           <div class="caliber" id="cmp-caveat"></div>
         </div>
+      </section>
+
+      <section class="card" id="clip-card">
+        <h2>看内部（分侧 / 剖开）</h2>
+        <div class="seg" id="clip-seg" role="group" aria-label="分侧与剖开显示方式">
+          <button type="button" data-clip="all" class="on" aria-pressed="true">完整</button>
+          <button type="button" data-clip="left" aria-pressed="false">只看患者左</button>
+          <button type="button" data-clip="right" aria-pressed="false">只看患者右</button>
+          <button type="button" data-clip="cut" aria-pressed="false">剖开</button>
+        </div>
+        <div class="caliber">左右按鼻中隔分侧；剖开 = 沿中隔去掉靠近镜头的一半，方便看腔里面。只改显示，不改模型与气流数据。</div>
       </section>
 
       <section class="card" id="flow-card">
@@ -2365,7 +2401,20 @@ return LineSegments2;
   function resetView() {
     var fr = fitFrame(); /* 气道为空 → null，退回 home（初始帧） */
     if (fr) {
-      controls.home = { r: fr.r, theta: nearestAngle(VIEW_THETA), phi: VIEW_PHI, target: fr.center };
+      var th0 = nearestAngle(VIEW_THETA);
+      if (clipMode === 'cut') {
+        /* 剖开侧按"默认视角"重新判定：不能用旧镜头留下的 clipCutSign，
+           否则从反侧转过来再复位，会按可见半边框错半边 */
+        var c0 = clipMidX();
+        var camX = fr.center.x + fr.r * Math.sin(VIEW_PHI) * Math.cos(th0);
+        clipCutSign = (camX - c0 > 0) ? 1 : -1;
+        if (clipCutSign > 0) { clipKeepRight(c0); } else { clipKeepLeft(c0); }
+      }
+      controls.home = { r: fr.r, theta: th0, phi: VIEW_PHI, target: fr.center };
+      if (clipMode !== 'all') { /* 分侧/剖开时以可见半边为取景基准 */
+        var cf = clipFit(th0, VIEW_PHI);
+        if (cf) { controls.home.r = cf.r; controls.home.target.copy(cf.center); }
+      }
     }
     controls.reset();
   }
@@ -2393,6 +2442,8 @@ return LineSegments2;
   }
   document.getElementById('btn-side-l').addEventListener('click', function () { gotoSide(0); });
   document.getElementById('btn-side-r').addEventListener('click', function () { gotoSide(Math.PI); });
+  /* T-VIS5（P1）：正面预设——镜头在 -y（面部一侧），theta = -π/2（与「患者左/右」同一套 z-up 角度约定） */
+  document.getElementById('btn-front').addEventListener('click', function () { gotoSide(-Math.PI / 2); });
 
   /* ---------- 8. 图层控制复选框 ---------- */
   function bindChk(id, obj, def) {
@@ -2423,6 +2474,174 @@ return LineSegments2;
     el.checked = false;
     el.addEventListener('change', function () { mesh.visible = el.checked; });
   });
+
+  /* ---------- T-VIS5（P2）：分侧 / 中线剖开 ----------------------------------
+     世界系 x = 患者左右（患者左 = x>0，见下面 Y3 定向铁律）；中线取鼻腔本体包围盒 x 中点。
+     实现走 renderer.clippingPlanes（全局裁剪面）：只影响显示，不改几何/网格/相机；
+     内置材质与 Line2（clipping:true）自动生效，CT 体绘制（RawShaderMaterial）不受影响。 */
+  var clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
+  var clipMode = 'all';
+  var clipCutSign = 1; /* 剖开保留的一侧：+1 保留 x<c（患者右半），-1 保留 x>c（患者左半） */
+  var clipBoxCache = null;
+  function clipBox() {
+    if (clipBoxCache) { return clipBoxCache; }
+    var m = cavity || airway;
+    if (m && m.geometry) {
+      m.geometry.computeBoundingBox();
+      clipBoxCache = m.geometry.boundingBox;
+    }
+    return clipBoxCache;
+  }
+  function clipMidX() {
+    var bb = clipBox();
+    return bb ? (bb.min.x + bb.max.x) / 2 : 0;
+  }
+  function clipSpanX() {
+    var bb = clipBox();
+    return bb ? Math.max(bb.max.x - bb.min.x, 1) : 100;
+  }
+  function clipKeepLeft(c) { clipPlane.normal.set(1, 0, 0); clipPlane.constant = -c; }   /* 保留 x>c */
+  function clipKeepRight(c) { clipPlane.normal.set(-1, 0, 0); clipPlane.constant = c; }  /* 保留 x<c */
+  /* 裁剪后只对"可见那一半"重新解一次取景（同一套顶点解法，角度用当前镜头），
+     否则留在整模中心会让半边偏向画幅一侧；只在用户切换显示方式时解，不逐帧跑。 */
+  function clipVerts() {
+    var all = airwayVerts(), out = [], i, c = clipMidX(), keepL;
+    if (clipMode === 'left') { keepL = true; }
+    else if (clipMode === 'right') { keepL = false; }
+    else if (clipMode === 'cut') { keepL = (clipCutSign < 0); }
+    else { return null; }
+    for (i = 0; i < all.length; i += 3) {
+      if ((all[i] >= c) === keepL) { out.push(all[i], all[i + 1], all[i + 2]); }
+    }
+    return out;
+  }
+  function solveFit(verts, th, ph) {
+    if (!verts || verts.length < 9) { return null; }
+    var c = new THREE.Vector3(), n = 0, i;
+    for (i = 0; i < verts.length; i += 3) { c.x += verts[i]; c.y += verts[i + 1]; c.z += verts[i + 2]; n += 1; }
+    c.multiplyScalar(1 / n);
+    var sp = Math.sin(ph);
+    var dir = new THREE.Vector3(sp * Math.cos(th), sp * Math.sin(th), Math.cos(ph)).normalize();
+    var xA = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 0, 1), dir).normalize();
+    var yA = new THREE.Vector3().crossVectors(dir, xA).normalize();
+    var tanV = Math.tan(camera.fov * Math.PI / 360), tanX = tanV * viewAspect();
+    var limX = (1 - FIT_MARGIN) * tanX, limY = (1 - FIT_MARGIN) * tanV;
+    var r = 0.001, it, px, py, pz, dz, dx, dy, d, x0, y0, x1, y1;
+    for (it = 0; it < 3; it += 1) {
+      r = 0.001;
+      for (i = 0; i < verts.length; i += 3) {
+        px = verts[i] - c.x; py = verts[i + 1] - c.y; pz = verts[i + 2] - c.z;
+        dz = px * dir.x + py * dir.y + pz * dir.z;
+        dx = px * xA.x + py * xA.y + pz * xA.z;
+        dy = px * yA.x + py * yA.y + pz * yA.z;
+        r = Math.max(r, dz + Math.abs(dx) / limX, dz + Math.abs(dy) / limY);
+      }
+      x0 = y0 = 1e9; x1 = y1 = -1e9;
+      for (i = 0; i < verts.length; i += 3) {
+        px = verts[i] - c.x; py = verts[i + 1] - c.y; pz = verts[i + 2] - c.z;
+        dz = px * dir.x + py * dir.y + pz * dir.z;
+        d = Math.max(r - dz, 1e-6);
+        dx = (px * xA.x + py * xA.y + pz * xA.z) / (d * tanX);
+        dy = (px * yA.x + py * yA.y + pz * yA.z) / (d * tanV);
+        if (dx < x0) { x0 = dx; } if (dx > x1) { x1 = dx; }
+        if (dy < y0) { y0 = dy; } if (dy > y1) { y1 = dy; }
+      }
+      if (Math.abs(x0 + x1) + Math.abs(y0 + y1) < 0.01) { break; }
+      c.addScaledVector(xA, (x0 + x1) / 2 * r * tanX);
+      c.addScaledVector(yA, (y0 + y1) / 2 * r * tanV);
+    }
+    return { r: r, center: c };
+  }
+  function clipFit(th, ph) {
+    var verts = clipVerts();
+    if (!verts || !verts.length) { return null; }
+    return solveFit(verts, (th === undefined ? controls.dst.theta : th),
+      (ph === undefined ? controls.dst.phi : ph));
+  }
+  function clipSyncButtons() {
+    var seg = document.getElementById('clip-seg');
+    if (!seg) { return; }
+    var bs = seg.getElementsByTagName('button'), i, on;
+    for (i = 0; i < bs.length; i += 1) {
+      on = bs[i].getAttribute('data-clip') === clipMode;
+      bs[i].classList.toggle('on', on);
+      bs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  /* 剖开：去掉靠近镜头的一半；镜头在正中线附近时保留上一侧（4% 模型宽度滞回，避免来回闪） */
+  function updateCutPlane(force) {
+    if (clipMode !== 'cut') { return; }
+    var c = clipMidX(), d = camera.position.x - c, band = Math.max(clipSpanX() * 0.04, 1);
+    var sign = clipCutSign;
+    if (force || Math.abs(d) >= band) { sign = (d > 0) ? 1 : -1; }
+    if (sign !== clipCutSign || force) {
+      clipCutSign = sign;
+      if (sign > 0) { clipKeepRight(c); } else { clipKeepLeft(c); }
+    }
+  }
+  function applyClip(mode) {
+    var nm = (mode === 'left' || mode === 'right' || mode === 'cut') ? mode : 'all';
+    /* 重复点同一段只是"确认当前状态"：不重置剖开侧、不重新取景，避免画面凭空跳一下 */
+    if (nm === clipMode) { clipSyncButtons(); return; }
+    clipMode = nm;
+    var c = clipMidX();
+    if (clipMode === 'all') {
+      renderer.clippingPlanes = [];
+    } else if (clipMode === 'left') {
+      clipKeepLeft(c); renderer.clippingPlanes = [clipPlane];
+    } else if (clipMode === 'right') {
+      clipKeepRight(c); renderer.clippingPlanes = [clipPlane];
+    } else {
+      clipCutSign = 0; updateCutPlane(true); renderer.clippingPlanes = [clipPlane];
+    }
+    clipSyncButtons();
+    /* 重新取景：分侧/剖开只框住可见半边；回到"完整"按当前角度重框整模 */
+    var cf = (clipMode === 'all') ? solveFit(airwayVerts(), controls.dst.theta, controls.dst.phi) : clipFit();
+    if (cf) {
+      controls.dst.r = cf.r;
+      controls.dst.target.copy(cf.center);
+      controls.home.r = cf.r;
+      controls.home.target.copy(cf.center);
+    }
+  }
+  (function bindClip() {
+    var seg = document.getElementById('clip-seg');
+    if (!seg) { return; }
+    seg.addEventListener('click', function (ev) {
+      var b = ev.target;
+      while (b && b !== seg && b.tagName !== 'BUTTON') { b = b.parentNode; }
+      if (!b || b === seg || !b.getAttribute) { return; }
+      var m = b.getAttribute('data-clip');
+      if (m) { applyClip(m); }
+    });
+    clipSyncButtons();
+  })();
+
+  /* ---------- T-VIS5（P1）：方位小盘 + "从患者X方看" 文字（纯前端，不新增数据） ---------- */
+  var orientDot = document.getElementById('orient-dot');
+  var orientText = document.getElementById('orient-text');
+  var orientLastText = null, orientLastTh = 1e9;
+  function orientReadout(th, phi) {
+    var front = -Math.sin(th), left = Math.cos(th); /* front+ = 镜头在面部一侧（-y）；left+ = 患者左（+x） */
+    var af = Math.abs(front), al = Math.abs(left), h;
+    if (al > 0.93) { h = left > 0 ? '患者左侧' : '患者右侧'; }
+    else if (af > 0.93) { h = front > 0 ? '正面' : '背面'; }
+    else { h = '患者' + (left > 0 ? '左' : '右') + (front > 0 ? '前' : '后') + '方'; }
+    var ez = Math.cos(phi);
+    if (ez > 0.78) { return '从头顶看'; }
+    var v = ez > 0.34 ? '俯视' : (ez > 0.12 ? '略俯' : (ez > -0.12 ? '平视' : (ez > -0.42 ? '略仰' : '仰视')));
+    return '从' + h + v + '看';
+  }
+  function orientTick() {
+    var th = controls.cur.theta, phi = controls.cur.phi;
+    if (orientDot && Math.abs(th - orientLastTh) > 0.004) {
+      orientLastTh = th;
+      orientDot.style.transform = 'translate(' + (Math.cos(th) * 26).toFixed(1) + 'px,' +
+        (Math.sin(th) * 26).toFixed(1) + 'px)';
+    }
+    var txt = orientReadout(th, phi);
+    if (orientText && txt !== orientLastText) { orientLastText = txt; orientText.textContent = txt; }
+  }
 
   /* 速度色标图例（F1：0–v_max 动态色条） */
   (function legend() {
@@ -2869,6 +3088,8 @@ function resize() {
     var dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     controls.update(dt);
+    updateCutPlane(); /* T-VIS5：剖开面随镜头方位切近侧（滞回防抖） */
+    orientTick();     /* T-VIS5：方位小盘蓝点 + "从患者X方看" 文字 */
     breathTick(dt); /* 唯一粒子层：吸气相正向、呼气相反向——挂既有 rAF 循环，不新建循环 */
     probePick(now);
     /* V1 性能预算：体渲染开启时 ≥25fps，不达标自动降 renderScale=0.25（一次性） */
@@ -3049,6 +3270,17 @@ function resize() {
         target: controls.cur.target.toArray(), aspect: viewAspect()
       };
     },
+    /* T-VIS5 自测钩子（只读/显式设置）：方位读数与分侧/剖开状态 */
+    orient: function () {
+      return { text: orientLastText, theta: controls.cur.theta, phi: controls.cur.phi,
+               dot: orientDot ? orientDot.style.transform : null };
+    },
+    clip: function () {
+      return { mode: clipMode, planes: (renderer.clippingPlanes || []).length,
+               midX: clipMidX(), sign: clipCutSign,
+               normal: clipPlane.normal.toArray(), constant: clipPlane.constant };
+    },
+    setClip: function (m) { applyClip(m); },
     resetView: function () { resetView(); }
   };
 })();
