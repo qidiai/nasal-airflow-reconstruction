@@ -15,7 +15,7 @@ header{flex:0 0 46px;display:flex;align-items:center;justify-content:space-betwe
 #app-title{font-size:15px;font-weight:600;letter-spacing:.5px}
 #hdr-right{font-size:11px;color:var(--dim);text-align:right;line-height:1.4}
 main{flex:1;display:flex;min-height:0} /* T10-F2：不写 flex-wrap——实测 wrap 会让行交叉尺寸退化为 max-content（1920 画布撑到 2115px、720 竖屏画布高度归零）；窄屏改由 @media 列向布局承担 */
-#canvas-wrap{position:relative;flex:1 1 480px;min-width:0;background:linear-gradient(180deg,#0a1628 0%,#020814 100%)} /* T8-P0 R4：深蓝→近黑临床工作站渐变底，经 alpha 透明清屏透出 */ /* T10-F2：弹性化，窄屏可整行换出 */
+#canvas-wrap{position:relative;flex:1 1 480px;min-width:0;background:radial-gradient(115% 85% at 50% 40%,#16314c 0%,#0d1d31 34%,#061020 68%,#02060d 100%)} /* T-VIS3：中心柔光→四周近黑的摄影棚底，模型有"浮起来"的层次；仍为纯 CSS，经 alpha 透明清屏透出 */ /* T10-F2：弹性化，窄屏可整行换出 */
 #glcanvas{position:absolute;top:0;left:0;width:100%;height:100%;display:block;touch-action:none}
 #vignette{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 42%,rgba(2,8,20,.30) 72%,rgba(2,8,20,.62) 100%)} /* 暗角：纯 CSS 叠加层，不进渲染管线、不吃帧率 */
 #toolbar{position:absolute;top:10px;left:10px;display:flex;gap:8px}
@@ -102,6 +102,27 @@ body.vp-fs-on{overflow:hidden}
 #ct-thumbs figcaption{font-size:10px;color:var(--dim);margin-top:2px}
 footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;background:#0d1116;border-top:1px solid var(--line);font-size:12px;color:#9fb0bd;text-align:center;padding:0 8px}
 .err{background:#3a1a1a;border:1px solid #7a3030;color:#f0b0b0;padding:8px 10px;border-radius:4px;margin-bottom:10px}
+/* 对比正常人（v3）：参考带标尺 + 本例落点；数据由服务端舞台化时内联，缺失则优雅降级 */
+#btn-normal{width:100%;background:linear-gradient(180deg,#20303c,#18232c);color:#dff1ea;border:1px solid #35545f;border-radius:5px;padding:7px 8px;font:12px/1.3 "Microsoft YaHei","PingFang SC","Noto Sans SC","Segoe UI",sans-serif;cursor:pointer}
+#btn-normal:hover{border-color:#4d7d86;background:linear-gradient(180deg,#263a47,#1c2933)}
+#btn-normal.on{background:linear-gradient(180deg,#204a46,#183a39);border-color:#3fae6a;color:#c9ecd6}
+.cmp-body{margin-top:9px}
+.cmp-item{margin:12px 0 0}
+.cmp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px}
+.cmp-head .k{color:var(--dim)}
+.cmp-head .v{font-variant-numeric:tabular-nums;color:#eaf2f8;font-size:13px}
+.cmp-pct{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:9px;font-size:10px;font-weight:600;letter-spacing:.2px;color:#a6ead2;background:rgba(103,213,189,.12);border:1px solid rgba(103,213,189,.30);vertical-align:1px}
+.cmp-bar{position:relative;height:10px;margin:7px 0 2px;background:#0a121b;border:1px solid #2b3a49;border-radius:5px;overflow:visible;box-shadow:inset 0 1px 2px rgba(0,0,0,.55)}
+.cmp-band{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,rgba(103,213,189,.52),rgba(103,213,189,.26));border-left:1px solid rgba(150,240,212,.75);border-right:1px solid rgba(150,240,212,.75);border-radius:4px;box-shadow:0 0 8px rgba(103,213,189,.18)}
+.cmp-tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(207,216,227,.20)}
+.cmp-dot{position:absolute;top:50%;width:10px;height:10px;margin:-6px 0 0 -5px;border-radius:50%;background:#f4fbff;border:2px solid #67d5bd;box-shadow:0 0 0 2px rgba(6,12,20,.85),0 0 10px rgba(103,213,189,.35)}
+.cmp-scale{position:relative;height:14px;font-size:10px;color:#7f8d9b;font-variant-numeric:tabular-nums}
+.cmp-scale span{position:absolute;top:0;white-space:nowrap}
+.cmp-flag{font-size:10px;color:#d9c79a;margin-top:1px}
+.cmp-note{font-size:10px;color:#7f8d9b;line-height:1.45;margin-top:2px}
+.cmp-summary{margin-top:12px;padding:8px 10px;background:#15211c;border-left:3px solid #3fae6a;border-radius:5px;font-size:12px;line-height:1.6;color:#cfe6d9}
+.cmp-summary.empty{background:#231f16;border-left-color:#d9a441;color:#d9c79a}
+#normal-card .caliber{margin-top:7px}
 @media (max-width:480px){
   main{flex-direction:column}
   #canvas-wrap{flex:1 1 480px}
@@ -189,6 +210,16 @@ footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;back
         <div class="metric-row"><span class="k">总阻力</span><span class="v" id="m-res">—</span></div>
         <div class="metric-row" id="row-splitdp" style="display:none"><span class="k">分侧压降（Run-A 口径）</span><span class="v" id="m-splitdp">—</span></div>
         <div class="caliber" id="row-splitdp-note" style="display:none">ΔP 系定流量口径；R 与分侧数字系等压法口径（见方法学面板）；两口径不可互换，具体数值随加载数据变化（演示口径）</div>
+      </section>
+
+      <section class="card" id="normal-card">
+        <h2>对比正常人</h2>
+        <button id="btn-normal" type="button" aria-expanded="false" aria-controls="cmp-body">对比正常人（27 例参考带）</button>
+        <div class="cmp-body" id="cmp-body" hidden>
+          <div id="cmp-items"></div>
+          <div class="cmp-summary" id="cmp-summary"></div>
+          <div class="caliber" id="cmp-caveat"></div>
+        </div>
       </section>
 
       <section class="card" id="flow-card">
@@ -1373,6 +1404,10 @@ return LineSegments2;
      原来就是 min(dpr,2)，本次把上限抽成常量并在自测钩子里暴露，防止后续被悄悄调低。 */
   var PIXEL_RATIO_CAP = 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP));
+  /* T-VIS3 影调：ACES 胶片曲线把高光滚下来（旧版直出 sRGB，主光 1.5 下鼻背/窦壁成片白斑，
+     读成塑料反光）。只改输出映射，不新增 render pass、不改几何/数据。 */
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.28;
   var scene = new THREE.Scene();
   /* T8-P0 R4：不再设 scene.background（原 0x101418 会盖住 CSS 渐变）——背景由容器 CSS 渐变承担 */
   var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
@@ -1383,11 +1418,14 @@ return LineSegments2;
      分层 = 环境光（保底）+ 半球光（冷色天光/地面反光，给曲面上下两段不同色温）
      + 主光（从前下方向打，照亮鼻背/面中）+ 冷色补光 + 上方轮廓光。
      T9-2 朝向结论保留：本数据 +Y 是枕后、-Y 才是面部，主光必须从 -Y 打。 */
-  scene.add(new THREE.AmbientLight(0xdbe8f7, 0.42));
-  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x16222e, 0.8));
-  var dl1 = new THREE.DirectionalLight(0xffffff, 1.5); dl1.position.set(1, -1.6, 1.2); scene.add(dl1);
-  var dl2 = new THREE.DirectionalLight(0x86b6ff, 0.55); dl2.position.set(-1, 0.4, -1); scene.add(dl2);
-  var dl3 = new THREE.DirectionalLight(0xe8f4ff, 0.7); /* 上方 30° 仰角轮廓光；仅作用于 MeshStandard 材质，流线 Line2 不受光照；不新增 render pass */
+  /* T-VIS3/4 光比收窄（旧 1.5 : 0.42 ≈ 3.6:1 是塑料高光的来源）：
+     主光 1.30 + 冷补光 0.46 + 上方轮廓 0.55，环境/半球略降 → 明暗过渡更长，形体会读成"石膏/瓷"而不是"亮面塑料"。
+     配合 ACES 曲线，亮部不再一片死白，暗部也不会被吃成纯黑。 */
+  scene.add(new THREE.AmbientLight(0xdbe8f7, 0.40));
+  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x16222e, 0.70));
+  var dl1 = new THREE.DirectionalLight(0xffffff, 1.30); dl1.position.set(1, -1.6, 1.2); scene.add(dl1);
+  var dl2 = new THREE.DirectionalLight(0x86b6ff, 0.46); dl2.position.set(-1, 0.4, -1); scene.add(dl2);
+  var dl3 = new THREE.DirectionalLight(0xe8f4ff, 0.55); /* 上方 30° 仰角轮廓光；仅作用于 MeshStandard 材质，流线 Line2 不受光照；不新增 render pass */
   dl3.position.set(0, -50, 86.6); scene.add(dl3);
 
   /* T-BLUE 冷色速度色标：0 → 深蓝，中段 蓝→青，上限 → 亮黄（速度 m/s）。
@@ -1449,12 +1487,20 @@ return LineSegments2;
       shader.uniforms.uRimScale = { value: rimScale };
       shader.uniforms.uRimTint = { value: new THREE.Color(rimTint) };
       shader.uniforms.uGhostRatio = { value: ghostRatio || 1 };
+      /* T-VIS3：把物体空间法线的 z（本数据 z=颅顶方向）带进片元，做一条极轻的"上下明暗渐变"。
+         纯平行光下同色物体各面亮度接近，读成平涂塑料；这一步只乘 0.88–1.16，不改变色相，
+         作用等价于摄影里的渐变背景纸/顶光，形体立刻有上下关系。 */
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vObjNormal;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvObjNormal = objectNormal;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', 'uniform float uRimScale;\nuniform vec3 uRimTint;\nuniform float uGhostRatio;\nvoid main() {')
+        .replace('void main() {', 'uniform float uRimScale;\nuniform vec3 uRimTint;\nuniform float uGhostRatio;\nvarying vec3 vObjNormal;\nvoid main() {')
         .replace('#include <tonemapping_fragment>', [
           'float _nd = abs( dot( normalize( vViewPosition ), normal ) );',
           'float _rim = pow( clamp( 1.0 - _nd, 0.0, 1.0 ), 3.0 );',
           'gl_FragColor.a *= mix( 1.0, uGhostRatio, smoothstep( 0.0, 0.8, _nd ) );',
+          'float _up = clamp( normalize( vObjNormal ).z * 0.5 + 0.5, 0.0, 1.0 );',
+          'gl_FragColor.rgb *= mix( 0.88, 1.16, _up );',
           'gl_FragColor.rgb += uRimTint * ( gl_FragColor.a * uRimScale * _rim );',
           '#include <tonemapping_fragment>'
         ].join('\n'));
@@ -1468,24 +1514,31 @@ return LineSegments2;
         会让腔内在开口处漏出背景空洞；DoubleSide + 写深度时深度测试自己会排出正确遮挡。
      ④ roughness/metalness 收到工程材质区间（0.38/0.15、0.42/0.10）+ 极弱自发光垫底，
         避免背光面掉成纯黑（纯黑会把轮廓吃掉，反而更糊）。 */
-  var CAVITY_OPACITY = 0.96, SINUS_OPACITY = 0.93;
-  var CAVITY_COLOR = 0x2b7fd4, SINUS_COLOR = 0x1fa9c9;
+  /* T-VIS3 材质：鼻腔本体保持近不透明（轮廓读得清、蓝色仍在），鼻窦降为半透薄壳。
+     两者同不透明度时，十几个窦腔叠成一整块实心亮团，看不出哪是气道；薄壳后能看到内腔层次，
+     气流线从窦壁后透出来，像解剖教学模型而不是一块塑料。 */
+  /* T-VIS4：往「更亮更白」推——主色提到浅天蓝（#7cc2ec），鼻窦提到中浅青（#3c8fb0）；
+     蓝调仍在（还是气道蓝），明度上去后读成"白瓷偏蓝"，不再是深蓝塑料。 */
+  var CAVITY_OPACITY = 0.97, SINUS_OPACITY = 0.50;
+  var CAVITY_COLOR = 0x7cc2ec, SINUS_COLOR = 0x3c8fb0;
   var matCavity = new THREE.MeshStandardMaterial({
     color: CAVITY_COLOR, side: THREE.DoubleSide, flatShading: false,
     transparent: true, opacity: CAVITY_OPACITY, depthWrite: true,
-    roughness: 0.38, metalness: 0.15, emissive: 0x07182c, emissiveIntensity: 0.45
+    roughness: 0.52, metalness: 0.04, emissive: 0x07182c, emissiveIntensity: 0.30
   });
   var matSinus = new THREE.MeshStandardMaterial({
     color: SINUS_COLOR, side: THREE.DoubleSide, flatShading: false,
     transparent: true, opacity: SINUS_OPACITY, depthWrite: true,
-    roughness: 0.42, metalness: 0.10, emissive: 0x061a22, emissiveIntensity: 0.45
+    roughness: 0.56, metalness: 0.03, emissive: 0x061a22, emissiveIntensity: 0.26
   });
-  addFresnelRim(matCavity, 0.40, 0xbfe9ff);
-  addFresnelRim(matSinus, 0.32, 0xa8e6ff);
+  addFresnelRim(matCavity, 0.22, 0xbfe9ff);
+  addFresnelRim(matSinus, 0.16, 0xa8e6ff);
   /* T-BLUE 清晰轮廓：在主表面外再套一层 BackSide 放大壳（不用 EdgesGeometry——54084 面的低阈值
      线框会生成十万级线段，得不偿失）。缩放必须绕几何包围盒中心，否则非居中的网格整体漂移。
      renderOrder=1 让它排在主表面之后画：深度测试把壳的内部背面剔掉，只在剪影外侧留一圈亮边。 */
-  var OUTLINE_SCALE = 1.02, outlineMeshes = [];
+  /* T-VIS3：描边壳收到"一根发丝"——旧 1.02/0.55 会在层层鼻窦外画出多重亮边，
+     像廉价游戏描边；1.008 且低不透明度只留剪影。 */
+  var OUTLINE_SCALE = 1.008, outlineMeshes = [];
   function addBackfaceOutline(mesh, color, opacity, k) {
     if (!mesh) { return null; }
     mesh.geometry.computeBoundingBox();
@@ -1511,8 +1564,8 @@ return LineSegments2;
     sinus = buildSurface(DATA.airwaySinus, matSinus);
     scene.add(sinus);
   }
-  addBackfaceOutline(cavity || airway, 0x9fe4ff, 0.55, OUTLINE_SCALE);
-  addBackfaceOutline(sinus, 0x7fd8ef, 0.45, OUTLINE_SCALE);
+  addBackfaceOutline(cavity || airway, 0x9fe4ff, 0.30, OUTLINE_SCALE);
+  addBackfaceOutline(sinus, 0x7fd8ef, 0.20, OUTLINE_SCALE);
 
   /* ---------- T9-2 皮肤壳层（skin_data.js → window.SKIN_DATA）：整头外形，默认关（T11 补丁② defacing 处置，可手动开） ----------
      重合带：交付网格（抽稀+落点阵后）自由皮肤面积有 37.18% 落在气道 16mm 内，MC 原始网格口径
@@ -2098,7 +2151,7 @@ return LineSegments2;
      改后：取景基准 = 气道包围盒（airwayCavity/airwayMesh + airwaySinus）；CT 体盒 / 皮肤壳 /
      占位壳一律不参与。near/far 与缩放上下限仍按全场景盒算（打开 CT 层不会被裁剪面切掉，也缩得出去）。
      airwayMesh 为空（或未加载）→ 回退旧的全场景取景，不报错。 */
-  var FIT_MARGIN = 0.10; /* 边距比例（验收区间 10–15%）；越小模型越大 */
+  var FIT_MARGIN = 0.13; /* 边距比例（验收区间 10–15%）；T-VIS3 10%→13%，给模型留呼吸空间，不再顶到标题栏/色标 */
   var VIEW_THETA = -1.15, VIEW_PHI = 1.34; /* T9-2 扫掠定版：z-up 下"面部右 3/4 略俯" */
   /* 全场景盒：所有几何 + CT 体盒（near/far、缩放上限、回退取景用） */
   function sceneBounds() {
@@ -3000,6 +3053,123 @@ function resize() {
   };
 })();
 /*__MAIN_APP_JS_END__*/
+</script>
+<script>
+/* 对比正常人（v3）——独立脚本，不碰主渲染脚本。
+   数据来源：舞台化时服务端内联的 JSON 数据块（元素 id = normal-compare-data）。
+   无数据时不画、不猜，按钮点击给明确提示（旧版页面 / 第一步未跑完）。 */
+(function () {
+  var el = document.getElementById('normal-compare-data');
+  var btn = document.getElementById('btn-normal');
+  var body = document.getElementById('cmp-body');
+  var host = document.getElementById('cmp-items');
+  var sumEl = document.getElementById('cmp-summary');
+  var caveatEl = document.getElementById('cmp-caveat');
+  if (!btn || !body || !host) { return; }
+  var ORDER = ['airway_volume_cm3', 'min_axial_area_mm2', 'left_right_asymmetry'];
+  var payload = null;
+  if (el) {
+    try { payload = JSON.parse(el.textContent || el.innerText || 'null'); } catch (e) { payload = null; }
+  }
+
+  function fmt(v) {
+    if (v === null || v === undefined || isNaN(v)) { return '—'; }
+    var s = (Math.round(Number(v) * 100) / 100).toString();
+    return s;
+  }
+
+  function mkItem(it) {
+    if (!it || it.available === false) {
+      return '<div class="cmp-item"><div class="cmp-head"><span class="k">' +
+        (it && it.label ? it.label : '本例指标') +
+        '</span><span class="v">待就绪</span></div>' +
+        '<div class="cmp-note">本例 metadata 未提供该指标，未编值。</div></div>';
+    }
+    var d = it.domain || [0, 1];
+    var span = (d[1] - d[0]) || 1;
+    function at(v) { return Math.max(0, Math.min(100, (Number(v) - d[0]) / span * 100)); }
+    var band = '';
+    if (it.band) {
+      var l = at(it.band[0]), r = at(it.band[1]);
+      band = '<div class="cmp-band" style="left:' + l + '%;width:' + Math.max(0, r - l) + '%"></div>';
+    }
+    var ticks = (it.ticks || []).map(function (t) {
+      return '<div class="cmp-tick" style="left:' + at(t.at) + '%" title="' + t.label + '"></div>';
+    }).join('');
+    var dot = (it.value !== null && it.value !== undefined)
+      ? '<div class="cmp-dot" style="left:' + at(it.value) + '%"></div>' : '';
+    var labels = (it.scale_labels || []).map(function (t, i) {
+      var al = (i === 0) ? '0' : ((i === (it.scale_labels.length - 1)) ? '-100%' : '-50%');
+      return '<span style="left:' + at(t.at) + '%;transform:translateX(' + al + ')">' + t.text + '</span>';
+    }).join('');
+    var flag = '';
+    if (it.overflow === 'high') { flag = '<div class="cmp-flag">› 超出标尺上限（图外）</div>'; }
+    if (it.overflow === 'low') { flag = '<div class="cmp-flag">‹ 低于标尺下限（图外）</div>'; }
+    var val = (it.value !== null && it.value !== undefined)
+      ? fmt(it.value) + (it.unit ? ' ' + it.unit : '')
+      : '待就绪';
+    var pct = (it.value !== null && it.value !== undefined && it.percentile_text)
+      ? '<span class="cmp-pct">' + it.percentile_text + '</span>' : '';
+    var bandNote = it.band_label ? '<div class="cmp-note">' + it.band_label + '</div>' : '';
+    var note = it.note ? '<div class="cmp-note">' + it.note + '</div>' : '';
+    return '<div class="cmp-item">' +
+      '<div class="cmp-head"><span class="k">' + it.label + '</span><span class="v">' + val + pct + '</span></div>' +
+      '<div class="cmp-bar">' + band + ticks + dot + '</div>' +
+      '<div class="cmp-scale">' + labels + '</div>' + bandNote + flag + note + '</div>';
+  }
+
+  function render() {
+    if (!payload || !payload.items) {
+      host.innerHTML = '';
+      sumEl.className = 'cmp-summary empty';
+      sumEl.textContent = '本例未附带几何指标（旧版页面或第一步未跑完），无法对照。';
+      caveatEl.textContent = '';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < ORDER.length; i += 1) {
+      var k = ORDER[i];
+      html += mkItem(payload.items[k] || null);
+      if (!payload.items[k] && payload.missing && payload.missing.indexOf(k) < 0) {
+        /* 未知键：保持占位，不编值 */
+      }
+    }
+    host.innerHTML = html;
+    sumEl.className = 'cmp-summary';
+    sumEl.textContent = payload.summary || '';
+    var ref = payload.reference || {};
+    var lines = [];
+    if (ref.caveat) { lines.push(ref.caveat); }
+    if (ref.protocol_note) { lines.push(ref.protocol_note); }
+    lines.push('对照值取本例 step1 几何指标（v5 同口径）；参考带为聚合统计量，不含个体数据。');
+    caveatEl.textContent = lines.join(' ');
+  }
+
+  function setOpen(on) {
+    body.hidden = !on;
+    btn.classList.toggle('on', !!on);
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+
+  btn.addEventListener('click', function () { setOpen(body.hidden); });
+  render();
+
+  /* 只读钩子（无头验收用）：不改变页面行为 */
+  window.__normalCompare = {
+    injected: !!el,
+    hasData: !!(payload && payload.items),
+    state: function () {
+      return {
+        open: !body.hidden,
+        hasData: !!(payload && payload.items),
+        summary: sumEl.textContent,
+        items: (payload && payload.items) ? Object.keys(payload.items) : [],
+        missing: (payload && payload.missing) ? payload.missing.slice(0) : []
+      };
+    },
+    setOpen: setOpen
+  };
+})();
 </script>
 </body>
 </html>

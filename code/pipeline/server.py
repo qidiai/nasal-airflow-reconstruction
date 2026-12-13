@@ -69,6 +69,7 @@ if HERE not in sys.path:
 
 import run_all as RA  # noqa: E402  # 复用同款闸门（scan_pii / survey_dicom / probe_openfoam）
 import solver_backend as SB  # noqa: E402  # M3：custom / openfoam / auto
+import airway_normal_compare as ANC  # noqa: E402  # 对比正常人：参考带常量 + 只读对照
 
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")
@@ -120,6 +121,52 @@ def strip_absent_layer_tags(html, base_dir):
         html = html.replace(tag + "\n", "").replace(tag, "")
         dropped.append(name)
     return html, dropped
+
+
+# ---------------------------------------------------------------- 对比正常人（v3）
+# 舞台化时把本例 step1 的三项几何值 + 27 例参考带常量内联进 viewer.html。
+# 口径（方案 v3 §3.2）：
+#   - 只读 <out_root>/step1/metrics*_v2.json；没有就整步跳过，输出与改前逐字节相同
+#   - 不改 viewer_data.js 字节、不改上传判定、不改 build_single_file.py
+#   - JSON 内联进 <script type="application/json">，'<' 转 \u003c 防 </script> 截断
+NORMAL_COMPARE_ID = "normal-compare-data"
+VIEWER_DATA_TAG = '<script src="viewer_data.js"></script>'
+
+
+def normal_compare_payload(out_root):
+    """本例参考带对照 payload；无 metrics / 读失败 → None（不阻断舞台化）。"""
+    metrics_path = ANC.find_metrics_file(out_root)
+    if not metrics_path:
+        return None
+    try:
+        with open(metrics_path, "r", encoding="utf-8") as f:
+            metrics = json.load(f)
+    except (OSError, ValueError):
+        return None
+    try:
+        return ANC.build_payload(
+            metrics, source={"metrics_file": os.path.basename(metrics_path)})
+    except Exception:  # 对照失败不得阻断既有舞台化
+        return None
+
+
+def inject_normal_compare(html, payload):
+    """把对照 payload 作为 JSON 数据块插到 viewer_data.js 之后。幂等。"""
+    if not payload:
+        return html, False
+    marker = '<script id="%s" type="application/json">' % NORMAL_COMPARE_ID
+    if marker in html:
+        return html, False
+    blob = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+    tag = ('<script id="%s" type="application/json">%s</script>'
+           % (NORMAL_COMPARE_ID, blob))
+    if VIEWER_DATA_TAG in html:
+        html = html.replace(VIEWER_DATA_TAG, VIEWER_DATA_TAG + "\n" + tag, 1)
+    elif "</body>" in html:
+        html = html.replace("</body>", tag + "\n</body>", 1)
+    else:
+        return html, False
+    return html, True
 
 # 共享几何产物落点（内置病例历史 run_all OUT_ROOT=HERE/out；上传病例在 state cases/<cid>）
 SHARED_STEP2 = os.path.join(HERE, "out", "step2")
@@ -1412,6 +1459,9 @@ def stage_viewer_if_exported(cfg, rec, mode="standard"):
         with open(VIEWER_TEMPLATE, encoding="utf-8") as f:
             html = f.read()
         html, dropped = strip_absent_layer_tags(html, case_web)
+        # 对比正常人：读本例 step1 几何三项并内联（无 metrics 时 html 逐字节不变）
+        _nc_payload = normal_compare_payload(out_dir)
+        html, _nc_injected = inject_normal_compare(html, _nc_payload)
         with open(os.path.join(case_web, "viewer.html"), "w",
                   encoding="utf-8", newline="") as f:
             f.write(html)
@@ -1419,6 +1469,10 @@ def stage_viewer_if_exported(cfg, rec, mode="standard"):
             append_progress(out_dir,
                             "[W] viewer.html 未部署可选层，已移除其 <script> 引用："
                             + ", ".join(dropped))
+        if _nc_injected:
+            append_progress(out_dir,
+                            "[W] 对比正常人：已内联本例几何三项"
+                            "（来源 step1/metrics_*.json，参考带 n=27 聚合分位）")
         if os.path.isfile(BUILD_SINGLE):
             try:
                 subprocess.run(
