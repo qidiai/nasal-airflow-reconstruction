@@ -123,6 +123,29 @@ footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;back
 .cmp-summary{margin-top:12px;padding:8px 10px;background:#15211c;border-left:3px solid #3fae6a;border-radius:5px;font-size:12px;line-height:1.6;color:#cfe6d9}
 .cmp-summary.empty{background:#231f16;border-left-color:#d9a441;color:#d9c79a}
 #normal-card .caliber{margin-top:7px}
+/* M8 最窄层：逐层面积曲线 + 可拖截面环（数据由服务端内联；缺失则整卡不出现） */
+#narrow-card{display:none}
+#narrow-card.ready{display:block}
+#btn-narrow{width:100%;background:linear-gradient(180deg,#20303c,#18232c);color:#dff1ea;border:1px solid #35545f;border-radius:5px;padding:7px 8px;font:12px/1.3 "Microsoft YaHei","PingFang SC","Noto Sans SC","Segoe UI",sans-serif;cursor:pointer}
+#btn-narrow:hover{border-color:#4d7d86;background:linear-gradient(180deg,#263a47,#1c2933)}
+#btn-narrow.on{background:linear-gradient(180deg,#4a3a1e,#3a2c16);border-color:#d9a441;color:#ffe2b0}
+.na-body{margin-top:9px}
+.na-readout{font-size:12px;color:#eaf2f8;font-variant-numeric:tabular-nums;line-height:1.5}
+.na-readout .t{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;font-size:10px;color:#ffd9a0;background:rgba(217,164,65,.14);border:1px solid rgba(217,164,65,.38)}
+.na-readout .t.card{color:#a6ead2;background:rgba(103,213,189,.12);border-color:rgba(103,213,189,.30)}
+#na-svg{display:block;width:100%;height:78px;margin-top:6px;background:#0a121b;border:1px solid #2b3a49;border-radius:5px;cursor:crosshair;touch-action:none}
+#na-fill{fill:rgba(96,160,196,.16)}
+#na-line{fill:none;stroke:#8cc2e4;stroke-width:1.4}
+#na-cursor{stroke:#ffb454;stroke-width:1;stroke-dasharray:3 2}
+#na-thr{stroke:#5f7a86;stroke-width:1;stroke-dasharray:4 3}
+#na-min-dot{fill:#ffb454;stroke:#1a1206;stroke-width:1}
+#na-card-dot{fill:#0a121b;stroke:#67d5bd;stroke-width:1.4}
+.na-axis{display:flex;justify-content:space-between;font-size:10px;color:#7f8d9b;margin-top:2px}
+.na-actions{display:flex;gap:6px;margin-top:7px}
+.na-actions button{flex:1 1 auto;background:#1a222b;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font:11px/1.25 "Microsoft YaHei","PingFang SC","Noto Sans SC","Segoe UI",sans-serif;cursor:pointer}
+.na-actions button:hover{border-color:#4d6472}
+.na-actions button.hot{border-color:#d9a441;color:#ffe2b0}
+
 /* T-VIS5：方位小盘（左下，俯视角；左右=患者自身左右）+ 看内部（分侧/剖开） */
 #orient{position:absolute;left:28px;bottom:70px;z-index:12;display:flex;flex-direction:column;align-items:center;gap:16px;pointer-events:none;user-select:none}
 #orient-dial{position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(20,36,52,.88),rgba(5,10,17,.9));border:1px solid rgba(120,150,175,.42);box-shadow:0 2px 10px rgba(0,0,0,.5),inset 0 0 14px rgba(80,130,170,.12)}
@@ -244,6 +267,21 @@ footer{flex:0 0 32px;display:flex;align-items:center;justify-content:center;back
           <div id="cmp-items"></div>
           <div class="cmp-summary" id="cmp-summary"></div>
           <div class="caliber" id="cmp-caveat"></div>
+        </div>
+      </section>
+
+      <section class="card" id="narrow-card">
+        <h2>横切面空气最少的一层</h2>
+        <button id="btn-narrow" type="button" aria-expanded="false" aria-controls="na-body">看逐层横切面积曲线</button>
+        <div class="na-body" id="na-body" hidden>
+          <div class="na-readout" id="na-readout">—</div>
+          <svg id="na-svg" height="78" role="img" aria-label="逐层 CT 横切空气面积曲线（含鼻窦；点或拖可移动截面环）"></svg>
+          <div class="na-axis"><span>第 1 层（下）</span><span>层序 →</span><span>末层（上）</span></div>
+          <div class="na-actions">
+            <button id="btn-na-min" type="button" class="hot">去最少的那层</button>
+            <button id="btn-na-card" type="button">对照卡那层</button>
+          </div>
+          <div class="cmp-note" id="na-note"></div>
         </div>
       </section>
 
@@ -2617,6 +2655,99 @@ return LineSegments2;
     clipSyncButtons();
   })();
 
+  /* ---------- M8 最窄层：可拖截面环 ----------
+     只把"当前层"的截面轮廓画出来（三角形与 z 平面求交），不改几何、不改数据、不加复选框。
+     线宽/分辨率口径与流线一致（LineSegments2 粗线，屏幕像素宽）；depthTest 关掉，
+     环画在表面之上——患者拖到哪一层，圈就出现在哪一层，不会被外壁挡住。
+     网格顶点已是居中世界坐标（step5 导出时减了 CENTER），这里不再做变换。 */
+  var naTri = null, naRing = null, naGlow = null, naMat = null, naZ = null;
+  (function initNarrowRing() {
+    var m = cavity || airway;
+    if (!m || !m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) { return; }
+    var pos = m.geometry.attributes.position;
+    var idx = m.geometry.index;
+    naTri = {
+      p: pos.array,
+      i: idx ? idx.array : null,
+      n: idx ? idx.count : pos.count
+    };
+    naMat = new T10_LINE2.LineMaterial({
+      color: 0xffb454, linewidth: 3.2, worldUnits: false,
+      transparent: true, opacity: 0.98, depthTest: false
+    });
+    naMat.resolution.set(wrap.clientWidth || 1, wrap.clientHeight || 1);
+    naRing = new T10_LINE2.LineSegments2(
+      new T10_LINE2.LineSegmentsGeometry(), naMat);
+    naRing.renderOrder = 4;
+    naRing.frustumCulled = false;
+    naRing.visible = false;
+    scene.add(naRing);
+    /* 外圈柔光：同一份几何、更粗更淡的第二条线——暗底上一根 3px 线读不出"一圈" */
+    var glowMat = new T10_LINE2.LineMaterial({
+      color: 0xffa53a, linewidth: 9, worldUnits: false,
+      transparent: true, opacity: 0.22, depthTest: false
+    });
+    glowMat.resolution.set(wrap.clientWidth || 1, wrap.clientHeight || 1);
+    naGlow = new T10_LINE2.LineSegments2(
+      new T10_LINE2.LineSegmentsGeometry(), glowMat);
+    naGlow.renderOrder = 3;
+    naGlow.frustumCulled = false;
+    naGlow.visible = false;
+    scene.add(naGlow);
+  })();
+  /* 三角面与 z=zc 平面求交 → 段端点（stride 6）。整圈一次算完：本例 ~7k 面，拖拽无压力 */
+  function naSegmentsAt(zc) {
+    var t = naTri;
+    if (!t) { return null; }
+    var P = t.p, I = t.i, out = [], k, nTri = t.n / 3, a, b, c, az, bz, cz, e, p1, p2;
+    for (k = 0; k < nTri; k += 1) {
+      a = (I ? I[k * 3] : k * 3) * 3;
+      b = (I ? I[k * 3 + 1] : k * 3 + 1) * 3;
+      c = (I ? I[k * 3 + 2] : k * 3 + 2) * 3;
+      az = P[a + 2]; bz = P[b + 2]; cz = P[c + 2];
+      if ((az < zc && bz < zc && cz < zc) || (az > zc && bz > zc && cz > zc)) { continue; }
+      var pts = [], edges = [[a, b], [b, c], [c, a]];
+      for (e = 0; e < 3; e += 1) {
+        p1 = edges[e][0]; p2 = edges[e][1];
+        var d1 = P[p1 + 2] - zc, d2 = P[p2 + 2] - zc;
+        if ((d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0) || (d1 === 0 && d2 === 0)) { continue; }
+        var tt = (Math.abs(d2 - d1) < 1e-9) ? 0 : (-d1) / (d2 - d1);
+        if (tt < 0 || tt > 1) { continue; }
+        pts.push(P[p1] + (P[p2] - P[p1]) * tt,
+                 P[p1 + 1] + (P[p2 + 1] - P[p1 + 1]) * tt, zc);
+      }
+      if (pts.length >= 6) { out.push(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5]); }
+      if (pts.length === 9) { out.push(pts[6], pts[7], pts[8], pts[0], pts[1], pts[2]); }
+    }
+    return out;
+  }
+  function naSetZ(z) {
+    if (!naRing) { return false; }
+    var seg = naSegmentsAt(z);
+    if (!seg || !seg.length) { return false; }
+    var g = new T10_LINE2.LineSegmentsGeometry();
+    g.setPositions(new Float32Array(seg));
+    naRing.geometry.dispose();
+    naRing.geometry = g;
+    if (naGlow) {
+      naGlow.geometry = g;
+      naGlow.visible = true;
+    }
+    naRing.visible = true;
+    naZ = z;
+    return true;
+  }
+  /* 飞到某一层：不搬镜头中心（搬会把鼻子怼到画幅边），只做两件事——
+     ① 确认这一层真的切得出截面；② 按 home 取景适度推近 + 略俯，让水平截面的环看起来是环不是一条线。
+     距离以 home 为基准（不是当前距离），连点不会越缩越近。 */
+  function naFly(z) {
+    var seg = naSegmentsAt(z);
+    if (!seg || !seg.length) { return false; }
+    var r0 = (controls.home && controls.home.r) ? controls.home.r : controls.dst.r;
+    controls.flyTo(r0 * 0.92, controls.dst.theta, 1.16, controls.dst.target);
+    return true;
+  }
+
   /* ---------- T-VIS5（P1）：方位小盘 + "从患者X方看" 文字（纯前端，不新增数据） ---------- */
   var orientDot = document.getElementById('orient-dot');
   var orientText = document.getElementById('orient-text');
@@ -3042,6 +3173,8 @@ function resize() {
     /* F1：Line2 线宽=屏幕像素，resolution 必须随视口联动；A/B 为左右半帧渲染，取半宽与 aspect 同口径 */
     fatMat.resolution.set(vw, h);
     if (ptMat) { ptMat.resolution.set(vw, h); } /* 流动拖尾 Line2 线宽同口径随视口联动 */
+    if (naMat) { naMat.resolution.set(vw, h); } /* M8 截面环 Line2 同口径 */
+    if (naGlow) { naGlow.material.resolution.set(vw, h); }
   }
   window.addEventListener('resize', resize);
   resize();
@@ -3281,6 +3414,25 @@ function resize() {
                normal: clipPlane.normal.toArray(), constant: clipPlane.constant };
     },
     setClip: function (m) { applyClip(m); },
+    /* M8 最窄层：截面环（显式设置 + 只读状态，供面板与无头验收） */
+    narrow: {
+      setZ: function (z) { return naSetZ(z); },
+      fly: function (z) { return naFly(z); },
+      hide: function () {
+        if (naRing) { naRing.visible = false; }
+        if (naGlow) { naGlow.visible = false; }
+        naZ = null;
+      },
+      bounds: function () {
+        var b = airwayBounds();
+        return b ? { minZ: b.min.z, maxZ: b.max.z, minX: b.min.x, maxX: b.max.x } : null;
+      },
+      state: function () {
+        var cnt = 0;
+        try { cnt = naRing ? naRing.geometry.attributes.instanceStart.count : 0; } catch (e) { cnt = 0; }
+        return { hasMesh: !!naTri, hasRing: !!naRing, visible: !!(naRing && naRing.visible), z: naZ, segs: cnt };
+      }
+    },
     resetView: function () { resetView(); }
   };
 })();
@@ -3400,6 +3552,175 @@ function resize() {
       };
     },
     setOpen: setOpen
+  };
+})();
+</script>
+<script>
+/* M8 最窄层（逐层面积曲线）——独立脚本，不碰主渲染脚本；3D 只经 __v2.narrow 调用。
+   数据：舞台化时服务端内联的 JSON（元素 id = area-curve-data）；没有就整卡不出现。
+   坐标：曲线 z 是 CT 坐标；模型 z = (z − 曲线第一层 z) − CENTER[2]，
+        CENTER[2] 从 viewer_data.slices[0]（z_mm 与顶点 z 之差）现算，不硬编码。 */
+(function () {
+  var el = document.getElementById('area-curve-data');
+  var card = document.getElementById('narrow-card');
+  var btn = document.getElementById('btn-narrow');
+  var body = document.getElementById('na-body');
+  var svg = document.getElementById('na-svg');
+  var readout = document.getElementById('na-readout');
+  var note = document.getElementById('na-note');
+  var bMin = document.getElementById('btn-na-min');
+  var bCard = document.getElementById('btn-na-card');
+  if (!el || !card || !btn || !body || !svg || !readout) { return; }
+  var P = null;
+  try { P = JSON.parse(el.textContent || el.innerText || 'null'); } catch (e) { P = null; }
+  if (!P || !P.z_mm || !P.area_mm2 || P.z_mm.length !== P.area_mm2.length || P.z_mm.length < 8) { return; }
+  var vd = window.VIEWER_DATA || {};
+  var sl = (vd.slices && vd.slices.length) ? vd.slices[0] : null;
+  if (!sl || !sl.positions || sl.positions.length < 3) { return; }
+  var CENTER2 = sl.z_mm - sl.positions[2];
+  var api = (window.__v2 && window.__v2.narrow) ? window.__v2.narrow : null;
+  if (!api) { return; }
+  var n = P.z_mm.length;
+  var SLICE = P.slice || [];
+  /* 有气层的显示区间：CSV 首尾各有整段 0 面积层（扫描超出分割掩码），
+     照画会把近 1/3 横轴画成一条贴底直线，读不出窄在哪 */
+  var i0 = 0, i1 = n - 1;
+  while (i0 < i1 && !((P.area_mm2[i0] || 0) > 0)) { i0 += 1; }
+  while (i1 > i0 && !((P.area_mm2[i1] || 0) > 0)) { i1 -= 1; }
+  function layerOf(i) { return SLICE[i] !== undefined ? SLICE[i] : (i + 1); }
+  var iMin = (P.min && P.min.index !== undefined) ? P.min.index : -1;
+  if (!(iMin >= 0 && iMin < n)) { iMin = Math.max(i0, Math.floor((i0 + i1) / 2)); }
+  var iCard = (P.card && P.card.index >= 0) ? P.card.index : null;
+  /* 对照卡那层若落在 0 面积段（显示区间外），宁可不给按钮也不许夹到别的层冒充 */
+  if (iCard !== null && (iCard < i0 || iCard > i1)) { iCard = null; }
+  if (bCard && iCard === null) { bCard.style.display = 'none'; }
+  var idx = iMin;
+
+  function meshZ(i) { return (P.z_mm[i] - P.z_mm[0]) - CENTER2; }
+  function fmt(v) { return (v === null || v === undefined || isNaN(v)) ? '—' : (Math.round(Number(v) * 10) / 10).toString(); }
+
+  /* 映射守卫：最低层换算出的模型 z 必须真的切得出截面，否则宁可不显示也不标错 */
+  if (!api.setZ(meshZ(iMin))) { return; }
+
+  var PAD_L = 5, PAD_R = 5, PAD_T = 9, PAD_B = 13;
+  function tagOf(i) {
+    if (i === iMin) { return '<span class="t">曲线最低</span>'; }
+    if (iCard !== null && i === iCard) { return '<span class="t card">对照卡那层</span>'; }
+    return '';
+  }
+  function readoutHTML(i) {
+    return '第 ' + layerOf(i) + ' 层 · ' + fmt(P.area_mm2[i]) + ' mm² · 距模型底端 ' +
+      Math.max(0, Math.round(P.z_mm[i] - P.z_mm[i0])) + ' mm' + tagOf(i);
+  }
+  function render() {
+    var w = svg.clientWidth || 0, h = svg.clientHeight || 78, i, maxA = 0;
+    if (w < 40) { return; }
+    for (i = i0; i <= i1; i += 1) { if ((P.area_mm2[i] || 0) > maxA) { maxA = P.area_mm2[i] || 0; } }
+    var cap = maxA > 0 ? maxA : 1, span = Math.max(1, i1 - i0);
+    function X(i2) { return PAD_L + (w - PAD_L - PAD_R) * ((i2 - i0) / span); }
+    /* 纵轴线性到本曲线最大值（不换平方根/对数刻度：患者不用学换算）；
+       最窄那层（本例 ~95）会明显掉到近底部，最宽层（~1847）在顶部 */
+    function Y(a) { return PAD_T + (h - PAD_T - PAD_B) * (1 - Math.max(0, Math.min(1, (a || 0) / cap))); }
+    var d = '', i2, ythr = Y(P.threshold_mm2 || 0);
+    for (i2 = i0; i2 <= i1; i2 += 1) {
+      d += (i2 === i0 ? 'M' : 'L') + X(i2).toFixed(1) + ' ' + Y(P.area_mm2[i2]).toFixed(1);
+    }
+    var base = (h - PAD_B).toFixed(1);
+    var html = '<path id="na-fill" d="' + d + 'L' + X(i1).toFixed(1) + ' ' + base +
+      'L' + X(i0).toFixed(1) + ' ' + base + ' Z"></path>' +
+      '<line id="na-thr" x1="' + PAD_L + '" y1="' + ythr.toFixed(1) +
+      '" x2="' + (w - PAD_R).toFixed(1) + '" y2="' + ythr.toFixed(1) + '"></line>' +
+      '<path id="na-line" d="' + d + '"></path>';
+    if (iCard !== null && iCard >= i0 && iCard <= i1) {
+      html += '<circle id="na-card-dot" cx="' + X(iCard).toFixed(1) + '" cy="' +
+        Y(P.area_mm2[iCard]).toFixed(1) + '" r="3.2"></circle>';
+    }
+    html += '<circle id="na-min-dot" cx="' + X(iMin).toFixed(1) + '" cy="' +
+      Y(P.area_mm2[iMin]).toFixed(1) + '" r="3.4"></circle>';
+    html += '<line id="na-cursor" x1="' + X(idx).toFixed(1) + '" y1="' + PAD_T +
+      '" x2="' + X(idx).toFixed(1) + '" y2="' + base + '"></line>';
+    svg.innerHTML = html;
+  }
+  function setIdx(i) {
+    i = Math.max(i0, Math.min(i1, i));
+    idx = i;
+    /* 第 100 层往上超出 airwayCavity 的 z 范围：只有曲线、切不出截面。
+       这时必须把环收掉——停在上一层会让人以为「这几层就是那一圈」 */
+    var ok = api.setZ(meshZ(i));
+    if (!ok && api.hide) { api.hide(); }
+    readout.innerHTML = readoutHTML(i) +
+      (ok ? '' : ' <span class="t">这一层超出 3D 模型范围</span>');
+    render();
+  }
+  function idxFromX(clientX) {
+    var r = svg.getBoundingClientRect();
+    var t = (clientX - r.left - PAD_L) / Math.max(1, r.width - PAD_L - PAD_R);
+    return Math.round(i0 + Math.max(0, Math.min(1, t)) * (i1 - i0));
+  }
+  var dragging = false;
+  svg.addEventListener('pointerdown', function (ev) {
+    dragging = true;
+    try { svg.setPointerCapture(ev.pointerId); } catch (e0) {}
+    setIdx(idxFromX(ev.clientX));
+    ev.preventDefault();
+  });
+  svg.addEventListener('pointermove', function (ev) { if (dragging) { setIdx(idxFromX(ev.clientX)); } });
+  svg.addEventListener('pointerup', function () { dragging = false; });
+  svg.addEventListener('pointercancel', function () { dragging = false; });
+
+  function setOpen(on) {
+    body.hidden = !on;
+    btn.classList.toggle('on', !!on);
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (on) { render(); }
+  }
+  btn.addEventListener('click', function () { setOpen(body.hidden); });
+  if (bMin) {
+    bMin.addEventListener('click', function () {
+      setIdx(iMin);
+      api.fly(meshZ(iMin));
+    });
+  }
+  if (bCard) {
+    bCard.addEventListener('click', function () {
+      if (iCard === null) { return; }
+      setIdx(iCard);
+      api.fly(meshZ(iCard));
+    });
+  }
+  window.addEventListener('resize', function () { render(); });
+
+  var lines = [
+    '点或拖动曲线，就能移动 3D 里的橙色截面环。',
+    '实心橙点 = 曲线最低的那层（第 ' + layerOf(iMin) + ' 层，' + fmt(P.min && P.min.area_mm2) + ' mm²）；' +
+    '空心绿圈 = 对照卡那层（第 ' + (iCard !== null ? layerOf(iCard) : '—') + ' 层，' +
+    fmt(P.card && P.card.area_mm2) + ' mm²）。',
+    '两个数定义不同（对照卡按门限筛层），位置差几毫米，不能互相替代；' +
+    '虚线 = 门限 ' + fmt(P.threshold_mm2) + ' mm²（最宽层的 1/10）。',
+    '面积是该层 CT 空气总面积（含鼻窦）；横着切的一层不等于鼻阀截面——' +
+    '本例鼻阀那一段横切反而最大，真正最窄的截面要沿中线垂直切（下一步）。',
+    '曲线两端是扫描截断；第 100 层往上超出 3D 模型，只有曲线没有截面环。'
+  ];
+  note.textContent = lines.join(' ');
+
+  readout.innerHTML = readoutHTML(idx);
+  card.classList.add('ready');
+
+  /* 只读钩子（无头验收用）：不改页面行为 */
+  window.__narrow = {
+    hasData: true,
+    center2: CENTER2,
+    state: function () {
+      return {
+        idx: idx, layer: layerOf(idx), z_mm: P.z_mm[idx], meshZ: meshZ(idx),
+        domain: [i0, i1], min: P.min, card: P.card, ring: api.state(), open: !body.hidden
+      };
+    },
+    setIdx: function (i) { setIdx(i); return idx; },
+    open: function (on) { setOpen(!!on); },
+    minIdx: function () { return iMin; },
+    cardIdx: function () { return iCard; },
+    mz: function (i) { return meshZ(i); }
   };
 })();
 </script>

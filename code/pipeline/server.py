@@ -70,6 +70,7 @@ if HERE not in sys.path:
 import run_all as RA  # noqa: E402  # 复用同款闸门（scan_pii / survey_dicom / probe_openfoam）
 import solver_backend as SB  # noqa: E402  # M3：custom / openfoam / auto
 import airway_normal_compare as ANC  # noqa: E402  # 对比正常人：参考带常量 + 只读对照
+import airway_area_profile as AAP  # noqa: E402  # M8：逐层截面积曲线（最窄层）payload
 
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")
@@ -160,6 +161,55 @@ def inject_normal_compare(html, payload):
     blob = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
     tag = ('<script id="%s" type="application/json">%s</script>'
            % (NORMAL_COMPARE_ID, blob))
+    if VIEWER_DATA_TAG in html:
+        html = html.replace(VIEWER_DATA_TAG, VIEWER_DATA_TAG + "\n" + tag, 1)
+    elif "</body>" in html:
+        html = html.replace("</body>", tag + "\n</body>", 1)
+    else:
+        return html, False
+    return html, True
+
+
+# ---------------------------------------------------------------- M8 最窄层（逐层面积曲线）
+# 舞台化时把本例 step1 的 area_per_slice_*.csv 曲线内联进 viewer.html（元素 id = area-curve-data）。
+# 口径：
+#   - 只读 <out_root>/step1/area_per_slice_*.csv + metrics*_v2.json（后者只标"对照卡那一层"）
+#   - 没有 CSV 就整步跳过，输出与改前逐字节相同（测试钉住）
+#   - 不改 viewer_data.js 字节、不改上传判定、不新增 URL 契约
+#   - 曲线里的"最细"与对照卡的 min_axial_area_mm2 是两个口径，面板里分开标（见 airway_area_profile 注释）
+AREA_CURVE_ID = "area-curve-data"
+
+
+def area_profile_payload(out_root):
+    """本例逐层面积曲线 payload；无 CSV / 读失败 → None（不阻断舞台化）。"""
+    csv_path = AAP.find_area_csv(out_root)
+    if not csv_path:
+        return None
+    metrics = None
+    metrics_path = ANC.find_metrics_file(out_root)
+    if metrics_path:
+        try:
+            with open(metrics_path, "r", encoding="utf-8") as f:
+                metrics = json.load(f)
+            metrics["_source_file"] = os.path.basename(metrics_path)
+        except (OSError, ValueError):
+            metrics = None
+    try:
+        return AAP.build_payload(csv_path, metrics)
+    except Exception:  # 曲线失败不得阻断既有舞台化
+        return None
+
+
+def inject_area_profile(html, payload):
+    """把面积曲线 payload 作为 JSON 数据块插到 viewer_data.js 之后。幂等。"""
+    if not payload:
+        return html, False
+    marker = '<script id="%s" type="application/json">' % AREA_CURVE_ID
+    if marker in html:
+        return html, False
+    blob = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+    tag = ('<script id="%s" type="application/json">%s</script>'
+           % (AREA_CURVE_ID, blob))
     if VIEWER_DATA_TAG in html:
         html = html.replace(VIEWER_DATA_TAG, VIEWER_DATA_TAG + "\n" + tag, 1)
     elif "</body>" in html:
@@ -1462,6 +1512,9 @@ def stage_viewer_if_exported(cfg, rec, mode="standard"):
         # 对比正常人：读本例 step1 几何三项并内联（无 metrics 时 html 逐字节不变）
         _nc_payload = normal_compare_payload(out_dir)
         html, _nc_injected = inject_normal_compare(html, _nc_payload)
+        # M8 最窄层：读本例 step1 逐层面积曲线并内联（无 CSV 时 html 逐字节不变）
+        _na_payload = area_profile_payload(out_dir)
+        html, _na_injected = inject_area_profile(html, _na_payload)
         with open(os.path.join(case_web, "viewer.html"), "w",
                   encoding="utf-8", newline="") as f:
             f.write(html)
@@ -1473,6 +1526,10 @@ def stage_viewer_if_exported(cfg, rec, mode="standard"):
             append_progress(out_dir,
                             "[W] 对比正常人：已内联本例几何三项"
                             "（来源 step1/metrics_*.json，参考带 n=27 聚合分位）")
+        if _na_injected:
+            append_progress(out_dir,
+                            "[W] 最窄层：已内联逐层面积曲线"
+                            "（来源 step1/area_per_slice_*.csv；曲线最细与对照卡口径分开标）")
         if os.path.isfile(BUILD_SINGLE):
             try:
                 subprocess.run(
